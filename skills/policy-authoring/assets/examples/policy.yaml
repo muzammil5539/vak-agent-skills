@@ -1,0 +1,30 @@
+# Minimal default-deny ABAC policy for a coding agent.
+# Anything not matched by a `permit` rule below is denied.
+rules:
+  - id: deny-secrets-read
+    effect: deny
+    action: "read"
+    resource: "**/.env*"
+    priority: 100
+
+  - id: deny-git-push-force
+    effect: deny
+    action: "exec"
+    resource: "git push --force*"
+    priority: 100
+
+  - id: permit-read-repo
+    effect: permit
+    action: "read"
+    resource: "./**"
+    conditions:
+      - field: "size_bytes"
+        op: "lt"
+        value: 10485760
+    priority: 10
+
+  - id: permit-run-tests
+    effect: permit
+    action: "exec"
+    resource: "npm test*"
+    priority: 10
