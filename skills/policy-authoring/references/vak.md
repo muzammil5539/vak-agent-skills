@@ -63,8 +63,10 @@ rules say:
 policy:
   policy_paths: ["./rules.yaml"]
   constitution: true          # built-in safety rules run first; deny only
-  datalog: false              # built-in Datalog rules; needs the reasoner feature
-  prompt_injection:           # heuristic detector; needs the reasoner feature
+  # The next two need the `reasoner` feature. The `vak` command has it; a
+  # library build without it rejects them as a config error.
+  datalog: true               # built-in Datalog rules; deny only
+  prompt_injection:           # heuristic detector
     risk_threshold: 0.5       # escalate (refused) at or over
     block_threshold: 0.8      # deny at or over
   min_assurance:
@@ -86,6 +88,6 @@ vak check -c vak.yaml calculator '{"operation":"add","operands":[1,2]}'   # exit
 vak check -c vak.yaml shell '{"command":"ls"}'                            # exit 3: refused, with the rule id
 ```
 
-`vak check` decides without running the tool or writing the log; `vak run` also executes and writes
-the audit log. Write one `vak check` line per rule, including one call each
+`vak check` decides without running the tool or writing the log. `vak run`
+also executes the tool and writes the audit log. Write one `vak check` line per rule, including one call each
 rule should refuse, and keep them as a script next to the policy.
