@@ -88,6 +88,8 @@ vak check -c vak.yaml calculator '{"operation":"add","operands":[1,2]}'   # exit
 vak check -c vak.yaml shell '{"command":"ls"}'                            # exit 3: refused, with the rule id
 ```
 
-`vak check` decides without running the tool or writing the log. `vak run`
-also executes the tool and writes the audit log. Write one `vak check` line per rule, including one call each
+`vak check` asks the rules and the tool lists only: it doesn't run the tool,
+write the log, or run the guards. To test guard settings, use `vak run` on a
+harmless tool such as `calculator`; a guard refusal exits 3 with a
+`guard.<name>` policy id and is recorded in the audit log. Write one `vak check` line per rule, including one call each
 rule should refuse, and keep them as a script next to the policy.

@@ -33,8 +33,9 @@ default-allow and bolt denies on top.
    scope to a path prefix or a named resource set instead.
 5. **Self-review** with the checklist in the `policy-review` skill
    (`references/checklist.md` there) before handing the policy back.
-6. **Test it** where the engine lets you. With VAK, `vak check` decides a
-   call without running it; write one allowed and one refused call per rule.
+6. **Test it** where the engine lets you. With VAK, `vak check` tests the
+   rules without running the tool; write one allowed and one refused call
+   per rule (`references/vak.md` shows how to test the guards too).
 
 ## Worked examples
 
