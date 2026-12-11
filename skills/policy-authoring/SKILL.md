@@ -18,7 +18,9 @@ default-allow and bolt denies on top.
    could conceivably use. Every tool not listed is denied by default — that
    is the point.
 2. **Pick a representation** (see `references/yaml-abac.md` or
-   `references/cedar.md`) based on what the host consumes. If the host has
+   `references/cedar.md`) based on what the host consumes. For VAK, use
+   `references/vak.md`: it has the exact rule format VAK loads and the guard
+   settings that sit next to it. If the host has
    no opinion, prefer Cedar for anything with more than ~10 rules — it has
    schema validation and the forbid/permit interaction is explicit rather
    than relying on rule ordering.
@@ -29,8 +31,10 @@ default-allow and bolt denies on top.
 4. **Write narrow permits**: scope `resource` and `action` as tightly as
    the task allows. A glob like `files:*` defeats the purpose of ABAC —
    scope to a path prefix or a named resource set instead.
-5. **Self-review** against `references/checklist-excerpt.md` (shared with
-   the `policy-review` skill) before handing the policy back.
+5. **Self-review** with the checklist in the `policy-review` skill
+   (`references/checklist.md` there) before handing the policy back.
+6. **Test it** where the engine lets you. With VAK, `vak check` decides a
+   call without running it; write one allowed and one refused call per rule.
 
 ## Worked examples
 
@@ -40,7 +44,7 @@ write from scratch.
 
 ## What this skill does not do
 
-It does not enforce the policy at runtime, and it does not validate the
-policy against a live SMT solver (that's a property-checking step some
-policy engines, like VAK's Cedar-plus-SMT checks, perform separately — this
-skill only teaches you to write the policy well by hand).
+It does not enforce the policy at runtime, and it does not prove
+properties of the policy with a solver. Some engines, VAK's Cedar mode
+among them, run property checks separately; this skill only teaches you to
+write the policy well by hand and test it.
