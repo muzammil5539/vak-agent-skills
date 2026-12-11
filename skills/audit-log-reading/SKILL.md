@@ -1,60 +1,63 @@
 ---
 name: audit-log-reading
-description: Explain a hash-chained JSONL audit log's entry format, manually verify the hash chain for tampering, and produce an evidence summary. Use when asked to read, verify, or summarize an audit log, check whether an audit log has been tampered with, or explain audit log entries to a non-technical reader.
+description: Read and verify a tamper-evident agent audit log (a hash-chained JSONL file, a Merkle-tree log with signed tree heads, or VAK's audit log and receipts), find where tampering happened, and write an evidence summary. Use when asked to read, verify, or summarize an audit log or a VAK receipt, check whether an audit log has been tampered with, or explain audit log entries to a non-technical reader.
 license: MIT
 ---
 
 # Audit Log Reading
 
-Covers audit logs shaped as JSONL (one JSON object per line) where each
-entry commits to the previous one via a hash chain — the same shape VAK's
-audit log uses, but the technique applies to any log built this way.
+Two designs are common, and many logs use both:
 
-**No CLI tool is assumed here.** This is a manual procedure for when you
-have the raw JSONL and want to check it by hand (or script a check
-yourself) — not a wrapper around a verifier binary, because none ships yet
-for VAK specifically.
+- **Hash chain.** Each entry stores the hash of the entry before it. Editing
+  an entry breaks the chain from that point on. On its own it can't show
+  that the whole log was swapped for another internally consistent one.
+- **Merkle tree with signed tree heads** (RFC 9162, as in Certificate
+  Transparency). Every entry is a leaf; the log signs `(size, root)`. Anyone
+  holding a signed head can check that an entry is in the log, and that a
+  later log still contains everything the earlier head covered.
 
-## Entry shape
+Read a few real lines before you write anything: field names vary by system.
 
-Each line is a JSON object with fields along these lines (exact names vary
-by system — read a few real lines first to confirm field names before
-writing anything):
+## VAK logs
 
-- `sequence` / `index` — monotonic entry number.
-- `timestamp` — when the entry was recorded.
-- `actor` / `principal` — who/what performed the action.
-- `action`, `resource` — what was done, to what.
-- `decision` — the policy outcome (`permit`/`deny`) if this log doubles as
-  a decision record.
-- `previous_hash` — hash of the previous entry (or of the previous entry's
-  own `previous_hash` plus its content — check which).
-- `hash` / `entry_hash` — this entry's own hash, computed over its content
-  plus `previous_hash`.
+VAK's log (`audit.log_path`, JSONL; or SQLite for `.db` files) uses both.
+`references/vak-format.md` has the exact entry fields, hash and leaf
+definitions, and a stand-alone Python check.
 
-## Manual chain verification
+If the `vak` command is available, use it first. It verifies every hash, the
+chain and the tree in one pass:
 
-1. Take entry 0 (or whatever the log's defined genesis value is — some
-   chains start from a fixed constant, not a real entry; find out which
-   before flagging entry 0 as broken).
-2. For each subsequent entry `i`: recompute the hash of entry `i-1`'s
-   content (using the system's actual hash function — read its docs or
-   source for which fields are included and in what order; guessing this
-   produces false positives) and confirm it equals entry `i`'s
-   `previous_hash`.
-3. The first mismatch is where the chain breaks — report that entry's
-   index and content, not just "chain broken," since the break point is
-   the evidence.
-4. If entries were deleted entirely (not altered) rather than tampered in
-   place, a hash chain alone may not reveal a gap unless sequence numbers
-   are also checked — check `sequence`/`index` for gaps as a separate
-   step, don't rely on the hash chain to catch deletion.
-5. A **Merkle-proofed** log (one with periodic signed tree heads) can
-   additionally prove inclusion of a specific entry against a published
-   root — that's a stronger guarantee than the hash chain alone, but
-   requires the published root/signature to check against; without it,
-   you're only checking internal consistency, not whether the whole log
-   was swapped out.
+```bash
+vak audit verify --log audit.jsonl                # exit 0 ok, 5 tampered
+vak audit head --log audit.jsonl --key audit.key  # sign the current head
+vak receipt verify receipt.json --log audit.jsonl --public-key <hex>
+```
+
+`receipt verify` is the check an outside party can run: it needs only the
+log, the receipt and the public key, not the signing key.
+
+Without the CLI, `references/vak-format.md` shows how to recompute the Merkle
+root and check the tree head signature in Python. That proves the entry
+hashes are the ones the key signed. It doesn't re-derive each entry's hash
+from its fields; only VAK's own verifier does that.
+
+## Any hash-chained log, by hand
+
+1. Find the genesis rule: some chains start from a fixed constant, some
+   leave `previous_hash` empty on entry 0. Check before calling entry 0
+   broken.
+2. For each entry `i`, check that `previous_hash` equals entry `i-1`'s
+   `hash`. Recompute `hash` only if you know exactly which fields go in and
+   how they're encoded (read the system's source); guessing gives false
+   alarms.
+3. Report the first entry that fails, with it and the entry before it pasted
+   in. The break point is the evidence.
+4. Check sequence numbers or ids for gaps, and timestamps for going
+   backwards, as separate steps: a chain recomputed after a deletion looks
+   intact. `references/entry-format.md` lists the tamper patterns.
+5. A whole-log replacement is only caught against something held outside
+   the log: a signed tree head, a receipt, or a copy kept elsewhere. Say so
+   in the summary when you had none.
 
 ## Evidence summary template
 
@@ -62,17 +65,16 @@ writing anything):
 Audit log evidence summary
 Log: <path/identifier>
 Entries examined: <range>
-Chain check: <pass | broken at entry N — paste entry N and N-1>
-Sequence check: <no gaps | gap between N and N+k>
-Merkle root check: <not available | checked against <published root>>
-Caveat: this is a manual/internal-consistency check, not a
+Chain check: <pass | broken at entry N; entries N-1 and N pasted below>
+Sequence and time check: <no gaps | gap between N and N+k>
+Merkle root / signed head: <not available | matches head of size S signed by <key>>
+Receipts checked: <none | list, each pass/fail>
+Caveat: an internal-consistency and signature check, not a
 compliance certification.
 ```
 
 ## What this skill does not do
 
-It does not claim compliance certification (e.g. against a specific
-regulation's log-format requirements) — that requires legal review this
-skill isn't a substitute for. It also doesn't prove the log wasn't
-replaced wholesale unless you have an external, independently-published
-root/signature to check against.
+It doesn't certify compliance with any regulation's logging rules; that
+needs legal review. It can't prove a log wasn't replaced wholesale without a
+signed head, receipt or copy kept outside the log.
